@@ -1745,7 +1745,7 @@ index d5337eb353..b2fb669979 100644
  /**
   * Return the n-th header entry or NULL if it does not exist.
 diff --git a/lib/easy.c b/lib/easy.c
-index 9d467f4c4b..e9a29133c9 100644
+index 9d467f4c4b..426bb0f2cf 100644
 --- a/lib/easy.c
 +++ b/lib/easy.c
 @@ -70,10 +70,14 @@
@@ -1763,7 +1763,7 @@ index 9d467f4c4b..e9a29133c9 100644
  #include "curl_sspi.h" /* Curl_sspi_global_init()/Curl_sspi_global_cleanup() */
  #include "curlx/timeval.h" /* for curlx_now_init() */
  #include "curlx/version_win32.h" /* for curlx_verify_windows_init() */
-@@ -361,6 +365,427 @@ CURLsslset curl_global_sslset(curl_sslbackend id, const char *name,
+@@ -361,6 +365,431 @@ CURLsslset curl_global_sslset(curl_sslbackend id, const char *name,
    return rc;
  }
  
@@ -2001,6 +2001,10 @@ index 9d467f4c4b..e9a29133c9 100644
 +                         opts->quic_initial_packet_number);
 +  if(ret)
 +    return ret;
++  data->set.quic_initial_udp_payload_size = opts->quic_initial_udp_payload_size;
++  data->set.quic_permute_available_versions =
++    opts->quic_permute_available_versions;
++  data->set.http3_qpack_decoder_first = opts->http3_qpack_decoder_first;
 +
 +  if(opts->quic_transport_parameters) {
 +    ret = curl_easy_setopt(data, CURLOPT_QUIC_TRANSPORT_PARAMETERS,
@@ -2191,7 +2195,7 @@ index 9d467f4c4b..e9a29133c9 100644
  /*
   * curl_easy_init() is the external interface to alloc, setup and init an
   * easy handle that is returned. If anything goes wrong, NULL is returned.
-@@ -369,6 +794,8 @@ CURL *curl_easy_init(void)
+@@ -369,6 +798,8 @@ CURL *curl_easy_init(void)
  {
    CURLcode result;
    struct Curl_easy *data;
@@ -2200,7 +2204,7 @@ index 9d467f4c4b..e9a29133c9 100644
  
    /* Make sure we inited the global SSL stuff */
    global_init_lock();
-@@ -391,6 +818,30 @@ CURL *curl_easy_init(void)
+@@ -391,6 +822,30 @@ CURL *curl_easy_init(void)
      return NULL;
    }
  
@@ -2231,7 +2235,7 @@ index 9d467f4c4b..e9a29133c9 100644
    return data;
  }
  
-@@ -1078,6 +1529,19 @@ CURL *curl_easy_duphandle(CURL *curl)
+@@ -1078,6 +1533,19 @@ CURL *curl_easy_duphandle(CURL *curl)
          goto fail;
      }
  
@@ -2251,7 +2255,7 @@ index 9d467f4c4b..e9a29133c9 100644
      /* Reinitialize an SSL engine for the new handle
       * note: the engine name has already been copied by dupset */
      str = CURL_EASY_STR(outcurl, STRING_SSL_ENGINE);
-@@ -1174,6 +1638,21 @@ void curl_easy_reset(CURL *curl)
+@@ -1174,6 +1642,21 @@ void curl_easy_reset(CURL *curl)
      Curl_http_auth_cleanup_digest(data);
  #endif
      data->master_mid = UINT32_MAX;
@@ -3646,10 +3650,10 @@ index c3270da1cc..807f0ad6ae 100644
   * Store nghttp2 version info in this buffer.
 diff --git a/lib/impersonate.c b/lib/impersonate.c
 new file mode 100644
-index 0000000000..67427d794a
+index 0000000000..0be91ced17
 --- /dev/null
 +++ b/lib/impersonate.c
-@@ -0,0 +1,3090 @@
+@@ -0,0 +1,3114 @@
 +#include "curl_setup.h"
 +#include <curl/curl.h>
 +#include "impersonate.h"
@@ -4972,6 +4976,7 @@ index 0000000000..67427d794a
 +    .curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .http3_curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .sig_hash_algs = "mldsa44:mldsa65:mldsa87:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512",
++    .http3_sig_hash_algs = "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512:rsa_pkcs1_sha1",
 +    .cert_compression = "brotli",
 +    .tls_delegated_credentials = NULL,
 +    .tls_trust_anchors = "44947.2.1,44947.2.6,44947.2.13,44947.2.14,44947.2.15,44947.2.18,44947.2.19,44947.2.20,52580.200109.1.7,52580.200109.1.8,52580.200109.1.9,52580.200109.1.10,52580.200109.1.11,52580.200109.1.12,52580.200109.1.13,52580.200109.1.18,52580.200109.1.19,11129.9.1,11129.9.4,11129.9.5,11129.9.6,11129.9.7,11129.9.8,11129.9.10,11129.9.11,11129.9.12,11129.9.13,11129.9.15",
@@ -4979,7 +4984,7 @@ index 0000000000..67427d794a
 +    .alps = true,
 +    .ech = "true",
 +    .http_header_order = "host,connection,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cache-control,cookie",
-+    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
++    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
 +    .tls_session_ticket = true,
 +    .tls_permute_extensions = true,
 +    .tls_grease = true,
@@ -4997,7 +5002,12 @@ index 0000000000..67427d794a
 +    .http3_settings = "1:65536;6:262144;7:100;51:1;GREASE",
 +    .http3_pseudo_headers_order = "masp",
 +    .http3_tls_extension_order = "0-16-65037-43-17613-57-45-13-51-10-51764-27",
-+    .quic_transport_parameters = "12584:0x4f524947;15:AUTO;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
++    .http3_qpack_decoder_first = true,
++    .quic_cid_length = "webkit",
++    .quic_initial_packet_number = 1,
++    .quic_initial_udp_payload_size = 1250,
++    .quic_permute_available_versions = true,
++    .quic_transport_parameters = "12584:0x4f524947;15:;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
 +    .split_cookies = true,
 +    .form_boundary = "webkit",
 +    .http2_stream_weight = 256,
@@ -5022,14 +5032,16 @@ index 0000000000..67427d794a
 +      "sec-ch-ua: \"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
 +      "sec-ch-ua-mobile: ?0",
 +      "sec-ch-ua-platform: \"Linux\"",
++      "upgrade-insecure-requests: 1",
 +      "user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
-+      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
++      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
 +      "sec-fetch-site: none",
-+      "sec-fetch-mode: cors",
-+      "sec-fetch-dest: empty",
++      "sec-fetch-mode: navigate",
++      "sec-fetch-user: ?1",
++      "sec-fetch-dest: document",
 +      "accept-encoding: gzip, deflate, br, zstd",
 +      "accept-language: en-US,en;q=0.9",
-+      "priority: u=1, i",
++      "priority: u=0, i",
 +    },
 +  },
 +  {
@@ -5041,6 +5053,7 @@ index 0000000000..67427d794a
 +    .curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .http3_curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .sig_hash_algs = "mldsa44:mldsa65:mldsa87:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512",
++    .http3_sig_hash_algs = "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512:rsa_pkcs1_sha1",
 +    .cert_compression = "brotli",
 +    .tls_delegated_credentials = NULL,
 +    .tls_trust_anchors = "44947.2.1,44947.2.6,44947.2.13,44947.2.14,44947.2.15,44947.2.18,44947.2.19,44947.2.20,52580.200109.1.7,52580.200109.1.8,52580.200109.1.9,52580.200109.1.10,52580.200109.1.11,52580.200109.1.12,52580.200109.1.13,52580.200109.1.18,52580.200109.1.19,11129.9.1,11129.9.4,11129.9.5,11129.9.6,11129.9.7,11129.9.8,11129.9.10,11129.9.11,11129.9.12,11129.9.13,11129.9.15",
@@ -5048,7 +5061,7 @@ index 0000000000..67427d794a
 +    .alps = true,
 +    .ech = "true",
 +    .http_header_order = "host,connection,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cache-control,cookie",
-+    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
++    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
 +    .tls_session_ticket = true,
 +    .tls_permute_extensions = true,
 +    .tls_grease = true,
@@ -5066,7 +5079,12 @@ index 0000000000..67427d794a
 +    .http3_settings = "1:65536;6:262144;7:100;51:1;GREASE",
 +    .http3_pseudo_headers_order = "masp",
 +    .http3_tls_extension_order = "0-16-65037-43-17613-57-45-13-51-10-51764-27",
-+    .quic_transport_parameters = "12584:0x4f524947;15:AUTO;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
++    .http3_qpack_decoder_first = true,
++    .quic_cid_length = "webkit",
++    .quic_initial_packet_number = 1,
++    .quic_initial_udp_payload_size = 1250,
++    .quic_permute_available_versions = true,
++    .quic_transport_parameters = "12584:0x4f524947;15:;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
 +    .split_cookies = true,
 +    .form_boundary = "webkit",
 +    .http2_stream_weight = 256,
@@ -5091,14 +5109,16 @@ index 0000000000..67427d794a
 +      "sec-ch-ua: \"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
 +      "sec-ch-ua-mobile: ?0",
 +      "sec-ch-ua-platform: \"Windows\"",
++      "upgrade-insecure-requests: 1",
 +      "user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-+      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
++      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
 +      "sec-fetch-site: none",
-+      "sec-fetch-mode: cors",
-+      "sec-fetch-dest: empty",
++      "sec-fetch-mode: navigate",
++      "sec-fetch-user: ?1",
++      "sec-fetch-dest: document",
 +      "accept-encoding: gzip, deflate, br, zstd",
 +      "accept-language: en-US,en;q=0.9",
-+      "priority: u=1, i",
++      "priority: u=0, i",
 +    },
 +  },
 +  {
@@ -5110,6 +5130,7 @@ index 0000000000..67427d794a
 +    .curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .http3_curves = "X25519MLKEM768:X25519:P-256:P-384",
 +    .sig_hash_algs = "mldsa44:mldsa65:mldsa87:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512",
++    .http3_sig_hash_algs = "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512:rsa_pkcs1_sha1",
 +    .cert_compression = "brotli",
 +    .tls_delegated_credentials = NULL,
 +    .tls_trust_anchors = "44947.2.1,44947.2.6,44947.2.13,44947.2.14,44947.2.15,44947.2.18,44947.2.19,44947.2.20,52580.200109.1.7,52580.200109.1.8,52580.200109.1.9,52580.200109.1.10,52580.200109.1.11,52580.200109.1.12,52580.200109.1.13,52580.200109.1.18,52580.200109.1.19,11129.9.1,11129.9.4,11129.9.5,11129.9.6,11129.9.7,11129.9.8,11129.9.10,11129.9.11,11129.9.12,11129.9.13,11129.9.15",
@@ -5117,7 +5138,7 @@ index 0000000000..67427d794a
 +    .alps = true,
 +    .ech = "true",
 +    .http_header_order = "host,connection,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cache-control,cookie",
-+    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
++    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
 +    .tls_session_ticket = true,
 +    .tls_permute_extensions = true,
 +    .tls_grease = true,
@@ -5135,7 +5156,12 @@ index 0000000000..67427d794a
 +    .http3_settings = "1:65536;6:262144;7:100;51:1;GREASE",
 +    .http3_pseudo_headers_order = "masp",
 +    .http3_tls_extension_order = "0-16-65037-43-17613-57-45-13-51-10-51764-27",
-+    .quic_transport_parameters = "12584:0x4f524947;15:AUTO;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
++    .http3_qpack_decoder_first = true,
++    .quic_cid_length = "webkit",
++    .quic_initial_packet_number = 1,
++    .quic_initial_udp_payload_size = 1250,
++    .quic_permute_available_versions = true,
++    .quic_transport_parameters = "12584:0x4f524947;15:;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
 +    .split_cookies = true,
 +    .form_boundary = "webkit",
 +    .http2_stream_weight = 256,
@@ -5160,14 +5186,16 @@ index 0000000000..67427d794a
 +      "sec-ch-ua: \"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
 +      "sec-ch-ua-mobile: ?0",
 +      "sec-ch-ua-platform: \"Windows\"",
++      "upgrade-insecure-requests: 1",
 +      "user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-+      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
++      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
 +      "sec-fetch-site: none",
-+      "sec-fetch-mode: cors",
-+      "sec-fetch-dest: empty",
++      "sec-fetch-mode: navigate",
++      "sec-fetch-user: ?1",
++      "sec-fetch-dest: document",
 +      "accept-encoding: gzip, deflate, br, zstd",
 +      "accept-language: en-US,en;q=0.9",
-+      "priority: u=1, i",
++      "priority: u=0, i",
 +    },
 +  },
 +  {
@@ -6742,10 +6770,10 @@ index 0000000000..67427d794a
 +const size_t num_impersonations = sizeof(impersonations) / sizeof(impersonations[0]);
 diff --git a/lib/impersonate.h b/lib/impersonate.h
 new file mode 100644
-index 0000000000..e1b4298182
+index 0000000000..32e1af1753
 --- /dev/null
 +++ b/lib/impersonate.h
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,90 @@
 +#ifndef HEADER_CURL_IMPERSONATE_H
 +#define HEADER_CURL_IMPERSONATE_H
 +
@@ -6798,8 +6826,11 @@ index 0000000000..e1b4298182
 +  const char *http2_streams;
 +  const char *http3_pseudo_headers_order;
 +  const char *http3_settings;
++  bool http3_qpack_decoder_first;
 +  const char *quic_cid_length;
 +  long quic_initial_packet_number;
++  size_t quic_initial_udp_payload_size;
++  bool quic_permute_available_versions;
 +  const char *quic_transport_parameters;
 +  bool tls_permute_extensions;
 +  bool tls_use_new_alps_codepoint;
@@ -8368,7 +8399,7 @@ index b189d52841..90315f38cd 100644
  
  #endif /* USE_HTTP2 || USE_HTTP3 */
 diff --git a/lib/urldata.h b/lib/urldata.h
-index 249331d30b..9c755bd3b7 100644
+index 249331d30b..d5580458b1 100644
 --- a/lib/urldata.h
 +++ b/lib/urldata.h
 @@ -182,6 +182,7 @@ struct ConnectBits {
@@ -8534,7 +8565,7 @@ index 249331d30b..9c755bd3b7 100644
    BIT(path_as_is);     /* allow dotdots? */
    BIT(pipewait);       /* wait for multiplex status before starting a new
                            connection */
-@@ -1132,7 +1203,14 @@ struct UserDefined {
+@@ -1132,7 +1203,17 @@ struct UserDefined {
  #ifndef CURL_DISABLE_WEBSOCKETS
    BIT(ws_raw_mode);
    BIT(ws_no_auto_pong);
@@ -8545,6 +8576,9 @@ index 249331d30b..9c755bd3b7 100644
 +  int tls_record_size_limit;
 +  int tls_key_shares_limit;
 +  long quic_initial_packet_number;
++  size_t quic_initial_udp_payload_size;
++  BIT(quic_permute_available_versions);
++  BIT(http3_qpack_decoder_first);
 +  BIT(http2_no_priority);
 +  BIT(stream_exclusive); /* HTTP/2 dependency is exclusive */
    BIT(post301); /* keep POSTs as POSTs after a 301 request */
@@ -8600,7 +8634,7 @@ index ec796e87ba..0199bbb106 100644
    DEBUGASSERT(i <= VERSION_PARTS);
  
 diff --git a/lib/vquic/cf-ngtcp2-cmn.c b/lib/vquic/cf-ngtcp2-cmn.c
-index 12a4d2b06b..62d14da10f 100644
+index 12a4d2b06b..1496c72fb7 100644
 --- a/lib/vquic/cf-ngtcp2-cmn.c
 +++ b/lib/vquic/cf-ngtcp2-cmn.c
 @@ -62,6 +62,8 @@
@@ -8641,7 +8675,7 @@ index 12a4d2b06b..62d14da10f 100644
      Curl_u32_ptrset_clear(&ctx->streams);
      Curl_ssl_peer_cleanup(&ctx->ssl_peer);
      curlx_safefree(ctx->tunnel_inbuf);
-@@ -226,12 +231,740 @@ static void qlog_callback(void *user_data, uint32_t flags,
+@@ -226,12 +231,761 @@ static void qlog_callback(void *user_data, uint32_t flags,
    }
  }
  
@@ -9126,6 +9160,27 @@ index 12a4d2b06b..62d14da10f 100644
 +    goto out;
 +  }
 +
++  if(data->set.quic_permute_available_versions) {
++    /* The first four bytes identify the chosen version. Shuffle only the
++       subsequent available versions. */
++    char *versions = curlx_dyn_ptr(&vb) + 4;
++    size_t i;
++    for(i = available_count - 1; i > 0; --i) {
++      uint64_t random;
++      size_t j;
++      char tmp_version[4];
++      result = quic_rand_u64(data, &random);
++      if(result)
++        goto out;
++      j = (size_t)(random % (i + 1));
++      if(j != i) {
++        memcpy(tmp_version, versions + 4 * i, 4);
++        memcpy(versions + 4 * i, versions + 4 * j, 4);
++        memcpy(versions + 4 * j, tmp_version, 4);
++      }
++    }
++  }
++
 +  result = quic_raw_append_param_bytes(raw, id,
 +                                       (const uint8_t *)curlx_dyn_ptr(&vb),
 +                                       curlx_dyn_len(&vb));
@@ -9385,7 +9440,7 @@ index 12a4d2b06b..62d14da10f 100644
  
    ngtcp2_settings_default(s);
    ngtcp2_transport_params_default(t);
-@@ -247,6 +980,18 @@ static void quic_settings(struct cf_ngtcp2_ctx *ctx,
+@@ -247,6 +1001,18 @@ static void quic_settings(struct cf_ngtcp2_ctx *ctx,
    s->max_window = H3_CONN_WINDOW_SIZE_MAX;
    s->max_stream_window = 0; /* disable ngtcp2 auto-tuning of window */
    s->no_pmtud = FALSE;
@@ -9404,7 +9459,7 @@ index 12a4d2b06b..62d14da10f 100644
  #ifdef NGTCP2_SETTINGS_V3
    /* try ten times the ngtcp2 defaults here for problems with Caddy */
    s->glitch_ratelim_burst = 1000 * 10;
-@@ -262,6 +1007,10 @@ static void quic_settings(struct cf_ngtcp2_ctx *ctx,
+@@ -262,6 +1028,10 @@ static void quic_settings(struct cf_ngtcp2_ctx *ctx,
    if(ctx->qlogfd != -1) {
      s->qlog_write = qlog_callback;
    }
@@ -9415,7 +9470,7 @@ index 12a4d2b06b..62d14da10f 100644
  }
  
  #if defined(_MSC_VER) && defined(_DLL)
-@@ -992,31 +1741,60 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
+@@ -992,31 +1762,60 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
    int rc;
    int rv;
    CURLcode result;
@@ -9486,7 +9541,7 @@ index 12a4d2b06b..62d14da10f 100644
      /* No direct socket - must be tunneled QUIC (CONNECT-UDP through proxy) */
      ctx->q.sockfd = CURL_SOCKET_BAD;
    }
-@@ -1035,6 +1813,7 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
+@@ -1035,6 +1834,7 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
      ngtcp2_addr_init(&ctx->connected_path.remote,
                       &sockaddr->curl_sa_addr, (socklen_t)sockaddr->addrlen);
    }
@@ -9494,7 +9549,15 @@ index 12a4d2b06b..62d14da10f 100644
    else {
      /* Tunneled QUIC (e.g. CONNECT-UDP): get remote address
         from the connected filter below */
-@@ -1080,7 +1859,20 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
+@@ -1077,10 +1877,28 @@ static CURLcode cf_connect_start(struct Curl_cfilter *cf,
+   if(rc)
+     return CURLE_QUIC_CONNECT_ERROR;
+ 
++  if(data->set.quic_initial_udp_payload_size &&
++     ngtcp2_conn_set_initial_udp_payload_size(
++       ctx->qconn, data->set.quic_initial_udp_payload_size))
++    return CURLE_BAD_FUNCTION_ARGUMENT;
++
    ctx->conn_ref.get_conn = get_conn;
    ctx->conn_ref.user_data = cf;
  
@@ -9516,7 +9579,7 @@ index 12a4d2b06b..62d14da10f 100644
                                 &ctx->ssl_peer, &ALPN_SPEC_H3,
                                 cf_ngtcp2_tls_ctx_setup, &ctx->tls,
                                 &ctx->conn_ref,
-@@ -1227,7 +2019,7 @@ out:
+@@ -1227,7 +2045,7 @@ out:
        /* Direct UDP socket - get IP info for error reporting */
        struct ip_quadruple ip;
  
@@ -9525,7 +9588,7 @@ index 12a4d2b06b..62d14da10f 100644
          infof(data, "QUIC connect to %s port %u failed: %s",
                ip.remote_ip, ip.remote_port, curl_easy_strerror(result));
      }
-@@ -1859,14 +2651,34 @@ CURLcode Curl_cf_ngtcp2_cmn_set_expiry(struct Curl_cfilter *cf,
+@@ -1859,14 +2677,34 @@ CURLcode Curl_cf_ngtcp2_cmn_set_expiry(struct Curl_cfilter *cf,
    return CURLE_OK;
  }
  
@@ -9564,7 +9627,7 @@ index 12a4d2b06b..62d14da10f 100644
     *
     * Some servers use this as a keep-alive timer at a rather low
     * value. We are doing HTTP/3 here and waiting for the response
-@@ -1876,10 +2688,10 @@ static void cf_ngtcp2_setup_keep_alive(struct Curl_cfilter *cf,
+@@ -1876,10 +2714,10 @@ static void cf_ngtcp2_setup_keep_alive(struct Curl_cfilter *cf,
    if(!ctx->qconn)
      return;
  
@@ -9578,7 +9641,7 @@ index 12a4d2b06b..62d14da10f 100644
    }
    else if(!Curl_u32_ptrset_count(&ctx->streams)) {
      ngtcp2_conn_set_keep_alive_timeout(ctx->qconn, UINT64_MAX);
-@@ -1887,11 +2699,11 @@ static void cf_ngtcp2_setup_keep_alive(struct Curl_cfilter *cf,
+@@ -1887,11 +2725,11 @@ static void cf_ngtcp2_setup_keep_alive(struct Curl_cfilter *cf,
    }
    else {
      ngtcp2_duration keep_ns;
@@ -9593,7 +9656,7 @@ index 12a4d2b06b..62d14da10f 100644
                  (keep_ns / NGTCP2_MILLISECONDS));
    }
  }
-@@ -1984,7 +2796,10 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
+@@ -1984,7 +2822,10 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
  {
    struct cf_ngtcp2_ctx *ctx = cf->ctx;
    bool alive = FALSE;
@@ -9605,7 +9668,7 @@ index 12a4d2b06b..62d14da10f 100644
    struct cf_call_data save;
  
    CF_DATA_SAVE(save, cf, data);
-@@ -1992,18 +2807,19 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
+@@ -1992,18 +2833,19 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
    if(!ctx->qconn || ctx->shutdown_started)
      goto out;
  
@@ -9636,7 +9699,7 @@ index 12a4d2b06b..62d14da10f 100644
    }
  
    if(!cf->next || !cf->next->cft->is_alive(cf->next, data, input_pending))
-@@ -2020,6 +2836,11 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
+@@ -2020,6 +2862,11 @@ bool Curl_cf_ngtcp2_cmn_conn_is_alive(struct Curl_cfilter *cf,
      CURL_TRC_CF(data, cf, "is_alive, progress ingress -> %d", (int)result);
      alive = result ? FALSE : TRUE;
    }
@@ -9648,6 +9711,46 @@ index 12a4d2b06b..62d14da10f 100644
  
  out:
    CF_DATA_RESTORE(cf, save);
+@@ -2029,7 +2876,7 @@ out:
+ CURLcode Curl_cf_ngtcp2_h3_init_ctrls(struct cf_ngtcp2_ctx *ctx,
+                                       struct Curl_easy *data)
+ {
+-  int64_t ctrl_stream_id, qpack_enc_stream_id, qpack_dec_stream_id;
++  int64_t ctrl_stream_id, first_qpack_stream_id, second_qpack_stream_id;
+   int rc;
+ 
+   rc = ngtcp2_conn_open_uni_stream(ctx->qconn, &ctrl_stream_id, NULL);
+@@ -2044,20 +2891,24 @@ CURLcode Curl_cf_ngtcp2_h3_init_ctrls(struct cf_ngtcp2_ctx *ctx,
+           ngtcp2_strerror(rc));
+     return CURLE_QUIC_CONNECT_ERROR;
+   }
+-  rc = ngtcp2_conn_open_uni_stream(ctx->qconn, &qpack_enc_stream_id, NULL);
++  rc = ngtcp2_conn_open_uni_stream(ctx->qconn, &first_qpack_stream_id, NULL);
+   if(rc) {
+-    failf(data, "error creating HTTP/3 qpack encoding stream: %s",
++    failf(data, "error creating first HTTP/3 QPACK stream: %s",
+           ngtcp2_strerror(rc));
+     return CURLE_QUIC_CONNECT_ERROR;
+   }
+-  rc = ngtcp2_conn_open_uni_stream(ctx->qconn, &qpack_dec_stream_id, NULL);
++  rc = ngtcp2_conn_open_uni_stream(ctx->qconn, &second_qpack_stream_id, NULL);
+   if(rc) {
+-    failf(data, "error creating HTTP/3 qpack decoding stream: %s",
++    failf(data, "error creating second HTTP/3 QPACK stream: %s",
+           ngtcp2_strerror(rc));
+     return CURLE_QUIC_CONNECT_ERROR;
+   }
+-  rc = nghttp3_conn_bind_qpack_streams(ctx->h3conn, qpack_enc_stream_id,
+-                                       qpack_dec_stream_id);
++  if(data->set.http3_qpack_decoder_first)
++    rc = nghttp3_conn_bind_qpack_streams(ctx->h3conn, second_qpack_stream_id,
++                                        first_qpack_stream_id);
++  else
++    rc = nghttp3_conn_bind_qpack_streams(ctx->h3conn, first_qpack_stream_id,
++                                        second_qpack_stream_id);
+   if(rc) {
+     failf(data, "error binding HTTP/3 qpack streams: %s", ngtcp2_strerror(rc));
+     return CURLE_QUIC_CONNECT_ERROR;
 diff --git a/lib/vquic/cf-ngtcp2-cmn.h b/lib/vquic/cf-ngtcp2-cmn.h
 index 2ead50ea15..77831dabc6 100644
 --- a/lib/vquic/cf-ngtcp2-cmn.h
@@ -10302,7 +10405,7 @@ index fbca4b84b8..894adb38c8 100644
    return CURLE_OK;
  }
 diff --git a/lib/vtls/openssl.c b/lib/vtls/openssl.c
-index 7bb7a8c50e..5f84fb497c 100644
+index 7bb7a8c50e..7d518dd487 100644
 --- a/lib/vtls/openssl.c
 +++ b/lib/vtls/openssl.c
 @@ -37,6 +37,7 @@
@@ -11228,7 +11331,7 @@ index 7bb7a8c50e..5f84fb497c 100644
      if(signature_algorithms) {
        if(!SSL_CTX_set1_sigalgs_list(octx->ssl_ctx,
                                      OSSL_SIGALG_CAST(signature_algorithms))) {
-@@ -3939,11 +4681,126 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3939,11 +4681,125 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
    }
  #endif
  
@@ -11278,10 +11381,9 @@ index 7bb7a8c50e..5f84fb497c 100644
 +  }
 +
 +  if(conn_config->trust_anchors) {
-+    bool keep_order = peer->transport != TRNSPRT_QUIC &&
-+                      conn_config->tls_keep_trust_anchor_order;
 +    CURLcode result = set_trust_anchors(
-+      data, octx->ssl_ctx, conn_config->trust_anchors, keep_order);
++      data, octx->ssl_ctx, conn_config->trust_anchors,
++      conn_config->tls_keep_trust_anchor_order);
 +    if(result)
 +      return result;
 +  }
@@ -11355,7 +11457,7 @@ index 7bb7a8c50e..5f84fb497c 100644
  
    /* Enable logging of secrets to the file specified in env SSLKEYLOGFILE. */
  #if !defined(HAVE_KEYLOG_UPSTREAM) && defined(HAVE_KEYLOG_CALLBACK)
-@@ -4045,7 +4902,8 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
+@@ -4045,7 +4901,8 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
    DEBUGASSERT(octx);
    DEBUGASSERT(connssl->peer.origin);
  
@@ -11365,7 +11467,7 @@ index 7bb7a8c50e..5f84fb497c 100644
                                connssl->alpn, NULL, NULL,
                                ossl_new_session_cb, cf,
                                ossl_on_session_reuse);
-@@ -4148,6 +5006,40 @@ static int ossl_trace_ech_retry_configs(struct Curl_cfilter *cf,
+@@ -4148,6 +5005,40 @@ static int ossl_trace_ech_retry_configs(struct Curl_cfilter *cf,
    return rv;
  }
  
@@ -11406,7 +11508,7 @@ index 7bb7a8c50e..5f84fb497c 100644
  #endif
  
  static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
-@@ -4274,6 +5166,13 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4274,6 +5165,13 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
          /* trace retry_configs if we got some */
          ossl_trace_ech_retry_configs(cf, data, octx->ssl, reason);
  
@@ -11420,7 +11522,7 @@ index 7bb7a8c50e..5f84fb497c 100644
          result = CURLE_ECH_REQUIRED;
          failf(data, "ECH: rejected, %s",
                ossl_strerror(errdetail, error_buffer, sizeof(error_buffer)));
-@@ -4281,8 +5180,10 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4281,8 +5179,10 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
  #endif
        else {
          result = CURLE_SSL_CONNECT_ERROR;
@@ -11433,7 +11535,7 @@ index 7bb7a8c50e..5f84fb497c 100644
        }
  
        /* detail is already set to the SSL error above */
-@@ -4295,10 +5196,20 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4295,10 +5195,20 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
          char extramsg[80] = "";
          int sockerr = SOCKERRNO;
  
@@ -11457,7 +11559,7 @@ index 7bb7a8c50e..5f84fb497c 100644
                connssl->peer.origin->hostname, connssl->peer.origin->port);
        }
  
-@@ -4310,6 +5221,22 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4310,6 +5220,22 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
      connssl->connecting_state = ssl_connect_3;
      Curl_ossl_report_handshake(data, octx);
  
@@ -11480,7 +11582,7 @@ index 7bb7a8c50e..5f84fb497c 100644
  #if defined(HAVE_SSL_SET1_ECH_CONFIG_LIST) && !defined(HAVE_BORINGSSL_LIKE)
      if(Curl_ssl_ech_enabled(cf)) {
        struct ssl_filter_config *conn_config =
-@@ -4831,8 +5758,14 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
+@@ -4831,8 +5757,14 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
    infof(data, "OpenSSL verify result: %lx", (unsigned long)ossl_verify);
  
    verified = (ossl_verify == X509_V_OK);
@@ -11497,7 +11599,7 @@ index 7bb7a8c50e..5f84fb497c 100644
  
  #ifdef USE_APPLE_SECTRUST
    if(!verified && conn_config->verifypeer && conn_config->native_ca_store) {
-@@ -5065,6 +5998,16 @@ static CURLcode ossl_connect(struct Curl_cfilter *cf,
+@@ -5065,6 +5997,16 @@ static CURLcode ossl_connect(struct Curl_cfilter *cf,
  
  out:
    if(result == CURLE_AGAIN) {
@@ -11954,7 +12056,7 @@ index 7c1881b8d8..8727b9912f 100644
    struct cf_call_data call_data;    /* data handle used in current call */
    struct Curl_ssl_session *session; /* TLS session in use or NULL */
 diff --git a/lib/vtls/vtls_scache.c b/lib/vtls/vtls_scache.c
-index 7192be2d36..da918a65c7 100644
+index 7192be2d36..e6b6673cf1 100644
 --- a/lib/vtls/vtls_scache.c
 +++ b/lib/vtls/vtls_scache.c
 @@ -227,10 +227,16 @@ static CURLcode ssl_peer_key_add_vrfy(struct dynbuf *buf,
@@ -11974,7 +12076,7 @@ index 7192be2d36..da918a65c7 100644
    size_t key_len;
    bool is_local = FALSE;
    CURLcode result;
-@@ -259,6 +265,34 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
+@@ -259,6 +265,32 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
      if(result)
        goto out;
    }
@@ -11987,18 +12089,16 @@ index 7192be2d36..da918a65c7 100644
 +    result = curlx_dyn_addf(&buf, ":TRUSTANCHORS-%s", ssl->trust_anchors);
 +    if(result)
 +      goto out;
-+  }
-+  if(peer->transport != TRNSPRT_QUIC) {
-+    if(ssl->trust_anchors && ssl->tls_keep_trust_anchor_order) {
++    if(ssl->tls_keep_trust_anchor_order) {
 +      result = curlx_dyn_add(&buf, ":ORDEREDTRUSTANCHORS");
 +      if(result)
 +        goto out;
 +    }
-+    if(ssl->tls_grease_sigalgs) {
-+      result = curlx_dyn_add(&buf, ":GREASESIGALGS");
-+      if(result)
-+        goto out;
-+    }
++  }
++  if(peer->transport != TRNSPRT_QUIC && ssl->tls_grease_sigalgs) {
++    result = curlx_dyn_add(&buf, ":GREASESIGALGS");
++    if(result)
++      goto out;
 +  }
 +  if((peer->transport == TRNSPRT_QUIC) &&
 +     ssl->http3_ssl_permute_extensions) {
@@ -12009,7 +12109,7 @@ index 7192be2d36..da918a65c7 100644
    if(ssl->cipher_list) {
      result = curlx_dyn_addf(&buf, ":CIPHER-%s", ssl->cipher_list);
      if(result)
-@@ -269,17 +303,65 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
+@@ -269,17 +301,65 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
      if(result)
        goto out;
    }
@@ -12017,27 +12117,27 @@ index 7192be2d36..da918a65c7 100644
 -    result = curlx_dyn_addf(&buf, ":CURVES-%s", ssl->curves);
 +  if(curves) {
 +    result = curlx_dyn_addf(&buf, ":CURVES-%s", curves);
++    if(result)
++      goto out;
++  }
++  if(signature_algorithms) {
++    result = curlx_dyn_addf(&buf, ":SIGALGS-%s", signature_algorithms);
++    if(result)
++      goto out;
++  }
++  if(tls_extension_order) {
++    result = curlx_dyn_addf(&buf, ":EXTORDER-%s", tls_extension_order);
      if(result)
        goto out;
    }
 -  if(ssl->signature_algorithms) {
 -    result = curlx_dyn_addf(&buf, ":SIGALGS-%s",
 -                            ssl->signature_algorithms);
-+  if(signature_algorithms) {
-+    result = curlx_dyn_addf(&buf, ":SIGALGS-%s", signature_algorithms);
++  if(ssl->cert_compression) {
++    result = curlx_dyn_addf(&buf, ":CERTCOMP-%s", ssl->cert_compression);
      if(result)
        goto out;
    }
-+  if(tls_extension_order) {
-+    result = curlx_dyn_addf(&buf, ":EXTORDER-%s", tls_extension_order);
-+    if(result)
-+      goto out;
-+  }
-+  if(ssl->cert_compression) {
-+    result = curlx_dyn_addf(&buf, ":CERTCOMP-%s", ssl->cert_compression);
-+    if(result)
-+      goto out;
-+  }
 +#ifndef CURL_DISABLE_PROXY
 +  /* Keep sessions started through one proxy from being resumed through a
 +   * different proxy when credential reuse is disabled. */
@@ -12080,7 +12180,7 @@ index 7192be2d36..da918a65c7 100644
    if(ssl->verifypeer) {
      result = cf_ssl_peer_key_add_path(&buf, "CA", ssl->CAfile, &is_local);
      if(result)
-@@ -348,7 +430,16 @@ CURLcode Curl_ssl_peer_key_make(const struct ssl_peer *peer,
+@@ -348,7 +428,16 @@ CURLcode Curl_ssl_peer_key_make(const struct ssl_peer *peer,
                                  const char *tls_id,
                                  char **ppeer_key)
  {
@@ -14032,7 +14132,7 @@ index 69554ee490..d0052604bd 100644
  # if unit tests are enabled, build a static library to link them with
  if BUILD_UNITTESTS
 diff --git a/src/config2setopts.c b/src/config2setopts.c
-index 736cdd3db1..4a0cf881d3 100644
+index 736cdd3db1..19985e3a0a 100644
 --- a/src/config2setopts.c
 +++ b/src/config2setopts.c
 @@ -403,6 +403,9 @@ static CURLcode ssl_setopts(struct OperationConfig *config, CURL *curl)
@@ -14135,7 +14235,7 @@ index 736cdd3db1..4a0cf881d3 100644
  
    return result;
  }
-@@ -713,6 +779,87 @@ static CURLcode http_setopts(struct OperationConfig *config, CURL *curl,
+@@ -713,6 +779,88 @@ static CURLcode http_setopts(struct OperationConfig *config, CURL *curl,
    if(config->hsts)
      MY_SETOPT_STR(curl, CURLOPT_HSTS, config->hsts);
  
@@ -14211,8 +14311,9 @@ index 736cdd3db1..4a0cf881d3 100644
 +                  CURLOPT_QUIC_CID_LENGTH,
 +                  config->quic_cid_length);
 +
-+  my_setopt_long(curl, CURLOPT_QUIC_INITIAL_PACKET_NUMBER,
-+                 config->quic_initial_packet_number);
++  if(config->quic_initial_packet_number >= -1)
++    my_setopt_long(curl, CURLOPT_QUIC_INITIAL_PACKET_NUMBER,
++                   config->quic_initial_packet_number);
 +
 +  if(config->quic_transport_parameters)
 +    my_setopt_str(curl,
@@ -14223,7 +14324,7 @@ index 736cdd3db1..4a0cf881d3 100644
    if(config->expect100timeout_ms > 0)
      my_setopt_long(curl, CURLOPT_EXPECT_100_TIMEOUT_MS,
                     config->expect100timeout_ms);
-@@ -882,6 +1029,10 @@ static CURLcode proxy_setopts(struct OperationConfig *config, CURL *curl)
+@@ -882,6 +1030,10 @@ static CURLcode proxy_setopts(struct OperationConfig *config, CURL *curl)
    if(config->haproxy_clientip)
      MY_SETOPT_STR(curl, CURLOPT_HAPROXY_CLIENT_IP, config->haproxy_clientip);
  
@@ -14234,7 +14335,7 @@ index 736cdd3db1..4a0cf881d3 100644
    MY_SETOPT_STR(curl, CURLOPT_PROXY_KEYPASSWD, config->proxy_key_passwd);
  
    return result;
-@@ -969,11 +1120,13 @@ static CURLcode credentials_and_headers_setopts(struct OperationConfig *config,
+@@ -969,11 +1121,13 @@ static CURLcode credentials_and_headers_setopts(struct OperationConfig *config,
      my_setopt_bitmask(curl, CURLOPT_HTTPAUTH, config->authtype);
  
    my_setopt_slist(curl, CURLOPT_HTTPHEADER, config->headers);
@@ -14250,7 +14351,7 @@ index 736cdd3db1..4a0cf881d3 100644
    }
  
    MY_SETOPT_STR(curl, CURLOPT_KEYPASSWD, config->key_passwd);
-@@ -1002,6 +1155,13 @@ static CURLcode transfer_setopts(struct OperationConfig *config,
+@@ -1002,6 +1156,13 @@ static CURLcode transfer_setopts(struct OperationConfig *config,
    if(result)
      return result;
  
@@ -14265,7 +14366,7 @@ index 736cdd3db1..4a0cf881d3 100644
      my_setopt_long(curl, CURLOPT_MIME_OPTIONS, config->mime_options);
  
 diff --git a/src/tool_cfgable.c b/src/tool_cfgable.c
-index 26b44f8438..a03278b12e 100644
+index 26b44f8438..14fb35bc80 100644
 --- a/src/tool_cfgable.c
 +++ b/src/tool_cfgable.c
 @@ -49,6 +49,9 @@ struct OperationConfig *config_alloc(void)
@@ -14274,7 +14375,7 @@ index 26b44f8438..a03278b12e 100644
    config->tcp_nodelay = TRUE; /* enabled by default */
 +  config->http3_ssl_permute_extensions =
 +    CURL_HTTP3_SSL_PERMUTE_FALLBACK;
-+  config->quic_initial_packet_number = 0L;
++  config->quic_initial_packet_number = -2L; /* leave the profile default */
    config->happy_eyeballs_timeout_ms = CURL_HET_DEFAULT;
    config->http09_allowed = FALSE;
    config->ftp_skip_ip = TRUE;

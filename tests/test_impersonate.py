@@ -511,7 +511,7 @@ async def test_http2_headers(
     assert equals, msg
 
 
-def _http3_transport_parameters(text, auto_ids=()):
+def _http3_transport_parameters(text, auto_ids=(), permute_versions=False):
     """Normalize option hex literals and explicitly variable QUIC values."""
     result = {}
     for item in text.split(";"):
@@ -520,6 +520,10 @@ def _http3_transport_parameters(text, auto_ids=()):
             value = value[2:]
         if key in auto_ids and value:
             value = "AUTO"
+        if permute_versions and key == "17":
+            chosen, marker, available = value.partition("@")
+            if marker:
+                value = f"{chosen}@{','.join(sorted(available.split(',')))}"
         result[key] = value if separator else None
     return result
 
@@ -535,9 +539,11 @@ def _assert_http3_signature(response, expected):
         settings, order, transport = parts[:3]
         assert settings == expected["settings"]
         assert order.replace(",", "") == expected["pseudo_headers_order"]
-        parameters = _http3_transport_parameters(expected["quic_transport_parameters"])
+        permute_versions = expected.get("quic_permute_available_versions", False)
+        parameters = _http3_transport_parameters(expected["quic_transport_parameters"],
+                                                 permute_versions=permute_versions)
         auto_ids = {key for key, value in parameters.items() if value == "AUTO"}
-        assert _http3_transport_parameters(transport, auto_ids) == parameters
+        assert _http3_transport_parameters(transport, auto_ids, permute_versions) == parameters
 
     # Current API responses use name/value records; older captures use a map.
     actual_headers = actual["headers"]

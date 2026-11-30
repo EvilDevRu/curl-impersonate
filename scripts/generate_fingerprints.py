@@ -215,7 +215,10 @@ def render_preset(profile, target, limit):
         "tls_record_size_limit", "tls_key_shares_limit", "tls_extension_order",
         "http2_settings", "http2_window_update", "http2_pseudo_headers_order",
         "http2_no_priority", "http3_settings", "http3_pseudo_headers_order",
-        "http3_tls_extension_order", "quic_transport_parameters",
+        "http3_tls_extension_order", "http3_qpack_decoder_first",
+        "quic_cid_length", "quic_initial_packet_number",
+        "quic_initial_udp_payload_size", "quic_permute_available_versions",
+        "quic_transport_parameters",
         "split_cookies", "form_boundary",
     ):
         if key in fp:
@@ -330,12 +333,15 @@ def render_http3_signature(fp, limit):
         raise ValueError("HTTP/3 settings require quic_transport_parameters")
     header_lines = headers(fp.get("http3_headers", fp.get("headers", {})),
                            fp.get("http3_header_order", fp.get("header_order")), limit)
-    return {
+    signature = {
         "settings": fp["http3_settings"],
         "pseudo_headers_order": order,
         "quic_transport_parameters": fp["quic_transport_parameters"],
         "headers": dict(line.split(": ", 1) for line in header_lines),
     }
+    if fp.get("quic_permute_available_versions"):
+        signature["quic_permute_available_versions"] = True
+    return signature
 
 
 def render_signature(profile, target, limit):

@@ -127,6 +127,21 @@ def test_http3_normalization_and_mismatch(profile, suffix, header_format):
         _assert_http3_signature(actual, expected)
 
 
+def test_http3_permuted_versions(profile):
+    fp = profile["fingerprint"]
+    fp["quic_transport_parameters"] = "17:1@1,GREASE"
+    fp["quic_permute_available_versions"] = True
+    expected = generator.render_http3_signature(fp, 32)
+    actual = {"http3": {
+        "perk_text_normalized": "1:65536;7:100;GREASE|m,a,s,p|17:1@GREASE,1",
+        "headers": {"user-agent": "example-h3"},
+    }}
+    _assert_http3_signature(actual, expected)
+    actual["http3"]["perk_text_normalized"] = actual["http3"]["perk_text_normalized"].replace("1@", "2@")
+    with pytest.raises(AssertionError):
+        _assert_http3_signature(actual, expected)
+
+
 @pytest.mark.parametrize("header_format", ["mapping", "list"])
 def test_http3_full_capture_checks_trailing_fields(header_format):
     fingerprint = "1:65536|m,a,s,p|15:AUTO|20,8"

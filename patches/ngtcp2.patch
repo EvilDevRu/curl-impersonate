@@ -71,7 +71,7 @@ index 00000000..55f76ef2
 +mv ngtcp2.patch ../curl-impersonate/patches/ngtcp2.patch
 +
 diff --git a/lib/includes/ngtcp2/ngtcp2.h b/lib/includes/ngtcp2/ngtcp2.h
-index a09ceea3..b847c4ee 100644
+index a09ceea3..b1021272 100644
 --- a/lib/includes/ngtcp2/ngtcp2.h
 +++ b/lib/includes/ngtcp2/ngtcp2.h
 @@ -1406,6 +1406,25 @@ typedef struct ngtcp2_version_info {
@@ -146,8 +146,26 @@ index a09ceea3..b847c4ee 100644
  /**
   * @function
   *
+@@ -5155,6 +5204,17 @@ NGTCP2_EXTERN const ngtcp2_path *ngtcp2_conn_get_path(ngtcp2_conn *conn);
+  */
+ NGTCP2_EXTERN size_t ngtcp2_conn_get_max_tx_udp_payload_size(ngtcp2_conn *conn);
+ 
++/**
++ * @function
++ *
++ * `ngtcp2_conn_set_initial_udp_payload_size` sets the padding target for
++ * client Initial datagrams. Call it before writing the first packet. The
++ * size must be at least :macro:`NGTCP2_MAX_UDP_PAYLOAD_SIZE` and at most
++ * :member:`ngtcp2_settings.max_tx_udp_payload_size`.
++ */
++NGTCP2_EXTERN int ngtcp2_conn_set_initial_udp_payload_size(ngtcp2_conn *conn,
++                                                         size_t size);
++
+ /**
+  * @function
+  *
 diff --git a/lib/ngtcp2_conn.c b/lib/ngtcp2_conn.c
-index 84a41943..7291a16f 100644
+index 84a41943..3036b10a 100644
 --- a/lib/ngtcp2_conn.c
 +++ b/lib/ngtcp2_conn.c
 @@ -1063,6 +1063,11 @@ conn_set_local_transport_params(ngtcp2_conn *conn,
@@ -170,7 +188,45 @@ index 84a41943..7291a16f 100644
  
    ngtcp2_crypto_km_del(conn->crypto.key_update.old_rx_ckm, conn->mem);
    ngtcp2_crypto_km_del(conn->crypto.key_update.new_rx_ckm, conn->mem);
-@@ -11753,11 +11759,51 @@ int ngtcp2_conn_set_local_transport_params_versioned(
+@@ -2680,7 +2686,12 @@ conn_write_handshake_pkt(ngtcp2_conn *conn, ngtcp2_pkt_info *pi, uint8_t *dest,
+         (rtb_entry_flags & NGTCP2_RTB_ENTRY_FLAG_ACK_ELICITING) != 0,
+         require_padding)) {
+     lfr.padding.type = NGTCP2_FRAME_PADDING;
+-    lfr.padding.len = conn_dgram_padding(conn, &ppe);
++    if (type == NGTCP2_PKT_INITIAL && conn->initial_udp_payload_size) {
++      lfr.padding.len =
++        ngtcp2_ppe_dgram_padding_size(&ppe, conn->initial_udp_payload_size);
++    } else {
++      lfr.padding.len = conn_dgram_padding(conn, &ppe);
++    }
+   } else if (pkt_empty) {
+     return 0;
+   } else {
+@@ -5018,6 +5029,8 @@ static int conn_abort_pv(ngtcp2_conn *conn, ngtcp2_tstamp ts) {
+ 
+ static size_t conn_shape_udp_payload(ngtcp2_conn *conn, const ngtcp2_dcid *dcid,
+                                      size_t payloadlen) {
++  size_t path_max = dcid->max_udp_payload_size;
++
+   if (conn->remote.transport_params &&
+       conn->remote.transport_params->max_udp_payload_size) {
+     assert(conn->remote.transport_params->max_udp_payload_size >=
+@@ -5035,7 +5048,13 @@ static size_t conn_shape_udp_payload(ngtcp2_conn *conn, const ngtcp2_dcid *dcid,
+     return payloadlen;
+   }
+ 
+-  return ngtcp2_min_size(payloadlen, dcid->max_udp_payload_size);
++  if ((conn->state == NGTCP2_CS_CLIENT_INITIAL ||
++       conn->state == NGTCP2_CS_CLIENT_WAIT_HANDSHAKE) &&
++      path_max < conn->initial_udp_payload_size) {
++    path_max = conn->initial_udp_payload_size;
++  }
++
++  return ngtcp2_min_size(payloadlen, path_max);
+ }
+ 
+ static void conn_reset_congestion_state(ngtcp2_conn *conn, ngtcp2_tstamp ts);
+@@ -11753,11 +11772,51 @@ int ngtcp2_conn_set_local_transport_params_versioned(
      return NGTCP2_ERR_INVALID_STATE;
    }
  
@@ -222,7 +278,7 @@ index 84a41943..7291a16f 100644
  int ngtcp2_conn_commit_local_transport_params(ngtcp2_conn *conn) {
    const ngtcp2_mem *mem = conn->mem;
    ngtcp2_transport_params *params = &conn->local.transport_params;
-@@ -11813,6 +11859,16 @@ ngtcp2_conn_get_local_transport_params(ngtcp2_conn *conn) {
+@@ -11813,6 +11872,16 @@ ngtcp2_conn_get_local_transport_params(ngtcp2_conn *conn) {
  ngtcp2_ssize ngtcp2_conn_encode_local_transport_params(ngtcp2_conn *conn,
                                                         uint8_t *dest,
                                                         size_t destlen) {
@@ -239,11 +295,41 @@ index 84a41943..7291a16f 100644
    return ngtcp2_transport_params_encode(dest, destlen,
                                          &conn->local.transport_params);
  }
+@@ -13558,6 +13627,21 @@ size_t ngtcp2_conn_get_max_tx_udp_payload_size(ngtcp2_conn *conn) {
+   return conn->local.settings.max_tx_udp_payload_size;
+ }
+ 
++int ngtcp2_conn_set_initial_udp_payload_size(ngtcp2_conn *conn, size_t size) {
++  if (conn->state != NGTCP2_CS_CLIENT_INITIAL) {
++    return NGTCP2_ERR_INVALID_STATE;
++  }
++
++  if (size < NGTCP2_MAX_UDP_PAYLOAD_SIZE ||
++      size > conn->local.settings.max_tx_udp_payload_size) {
++    return NGTCP2_ERR_INVALID_ARGUMENT;
++  }
++
++  conn->initial_udp_payload_size = size;
++
++  return 0;
++}
++
+ size_t ngtcp2_conn_get_path_max_tx_udp_payload_size(ngtcp2_conn *conn) {
+   if (conn->local.settings.no_tx_udp_payload_size_shaping) {
+     return ngtcp2_conn_get_max_tx_udp_payload_size(conn);
 diff --git a/lib/ngtcp2_conn.h b/lib/ngtcp2_conn.h
-index a6f7616e..b4467a50 100644
+index a6f7616e..cff09f97 100644
 --- a/lib/ngtcp2_conn.h
 +++ b/lib/ngtcp2_conn.h
-@@ -462,6 +462,9 @@ struct ngtcp2_conn {
+@@ -320,6 +320,7 @@ struct ngtcp2_conn {
+   ngtcp2_objalloc rtb_entry_objalloc;
+   ngtcp2_objalloc strm_objalloc;
+   ngtcp2_conn_state state;
++  size_t initial_udp_payload_size;
+   ngtcp2_callbacks callbacks;
+   /* rcid is a connection ID present in Initial or 0-RTT packet from
+      client as destination connection ID.  Server uses this field to
+@@ -462,6 +463,9 @@ struct ngtcp2_conn {
      /* transport_params is the local transport parameters.  It is used
         for Short packet only. */
      ngtcp2_transport_params transport_params;
