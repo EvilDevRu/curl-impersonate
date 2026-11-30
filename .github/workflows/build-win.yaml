@@ -1,16 +1,7 @@
 name: Build for windows
 on:
   workflow_call:
-  push:
-    branches:
-      - main
-      - feature/*
-      - bugfix/*
-      - chore/*
-      - security/*
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
