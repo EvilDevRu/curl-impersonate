@@ -117,6 +117,12 @@ ciphers and extension fields. Packet lengths, record versions, and session ID
 lengths cannot be inferred from option lists. Explicit TLS and HTTP/3 captures
 in the input take precedence over generated expectations.
 
+``fingerprint.accept_ch_headers`` contains captured high-entropy Client Hints.
+The generator puts them in the ordered header presets and records their expected
+values in the separate ``signature.accept_ch`` list. The preset sends the hints
+requested by a previous HTTPS response from the same origin. Serial CLI
+transfers share these opt-ins. Explicit request headers can override them.
+
 The comparison helpers in ``tests/test_impersonate.py`` handle partial TLS and
 HTTP/3 expectations. See ``tests/README.md`` for integration test setup. With
 the test dependencies installed, run the generator's offline regressions with:

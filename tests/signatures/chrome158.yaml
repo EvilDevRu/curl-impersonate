@@ -44,6 +44,19 @@ signature:
       - :authority
       - :scheme
       - :path
+  accept_ch:
+  - 'rtt: 0'
+  - 'downlink: 10'
+  - 'sec-ch-ua-full-version: "158.0.8127.88"'
+  - 'sec-ch-ua-arch: "x86"'
+  - 'sec-ch-ua-platform-version: "10.0.0"'
+  - 'sec-ch-ua-model: ""'
+  - 'sec-ch-ua-bitness: "64"'
+  - 'sec-ch-ua-wow64: ?0'
+  - 'sec-ch-ua-full-version-list: "Chromium";v="158.0.8127.88", "Not.A/Brand";v="24.0.0.0",
+    "Google Chrome";v="158.0.8127.88"'
+  - 'sec-ch-ua-form-factors: "Desktop"'
+  - 'sec-ch-prefers-color-scheme: light'
   tls_client_hello:
     partial: true
     ciphersuites:

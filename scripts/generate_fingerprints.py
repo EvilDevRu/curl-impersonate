@@ -129,6 +129,14 @@ HTTP1_HEADER_NAMES = {name.lower(): name for name in (
     "Sec-Fetch-User", "Sec-GPC", "TE", "Upgrade-Insecure-Requests", "User-Agent",
 )}
 
+# Keep in sync with the opt-in names in lib/http.c.
+ACCEPT_CH_HEADER_NAMES = {
+    "rtt", "downlink", "sec-ch-ua-full-version", "sec-ch-ua-arch",
+    "sec-ch-ua-platform-version", "sec-ch-ua-model", "sec-ch-ua-bitness",
+    "sec-ch-ua-wow64", "sec-ch-ua-full-version-list", "sec-ch-ua-form-factors",
+    "sec-ch-prefers-color-scheme",
+}
+
 
 def headers(values, order, limit, name_overrides=None):
     name_overrides = name_overrides or {}
@@ -147,7 +155,7 @@ def headers(values, order, limit, name_overrides=None):
 
 def preset_headers(fp, limit):
     """Restore known browser H1 names without changing protocol signatures."""
-    values = fp.get("headers", {}) | fp.get("http1_headers", {})
+    values = fp.get("headers", {}) | fp.get("http1_headers", {}) | fp.get("accept_ch_headers", {})
     names = {name.lower(): name for name in values}
     client = fp.get("client", "").lower()
     if client in ("chrome", "edge", "firefox", "tor"):
@@ -235,9 +243,16 @@ def render_preset(profile, target, limit):
         if value is None:
             value = fp.get(f"http2_priority_{suffix}")
         emit(key, value if value is not None else 0)
+    accept_ch_headers = fp.get("accept_ch_headers", {})
+    if accept_ch_headers:
+        unsupported = {name.lower() for name in accept_ch_headers} - ACCEPT_CH_HEADER_NAMES
+        if unsupported:
+            raise ValueError(f"unsupported Accept-CH headers: {', '.join(sorted(unsupported))}")
+        emit("http_accept_ch", True)
     emit("http_headers", preset_headers(fp, limit))
     if "http3_headers" in fp:
-        emit("http3_headers", headers(fp["http3_headers"], fp.get("http3_header_order"), limit))
+        emit("http3_headers", headers(fp["http3_headers"] | accept_ch_headers,
+                                     fp.get("http3_header_order"), limit))
     lines.append("  }")
     return "\n".join(lines)
 
@@ -369,6 +384,8 @@ def render_signature(profile, target, limit):
         "options": {"tls_permute_extensions": fp.get("tls_permute_extensions", False)},
         "http2": {"frames": frames},
     }
+    if fp.get("accept_ch_headers"):
+        signature["accept_ch"] = headers(fp["accept_ch_headers"], fp.get("header_order"), limit)
     # Full captures take precedence over expectations derived from options.
     # TLS lengths, record versions and session IDs cannot be recovered from
     # option lists.

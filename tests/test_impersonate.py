@@ -11,6 +11,10 @@ import tempfile
 import itertools
 import asyncio
 import time
+from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ssl
+import threading
 
 import yaml
 import pytest
@@ -366,6 +370,75 @@ def test_tls_client_hello_smoke(pytestconfig, browser_signatures, profile):
         expected["tls_client_hello"],
         expected.get("options", {}).get("tls_permute_extensions", False),
     )
+
+
+def test_chrome158_accept_ch_smoke(pytestconfig, browser_signatures):
+    binary = "curl-impersonate.exe" if sys.platform == "win32" else "curl-impersonate"
+    curl = pathlib.Path(pytestconfig.getoption("install_dir")) / "bin" / binary
+    hints = [
+        tuple(line.split(": ", 1))
+        for line in browser_signatures["chrome158"]["signature"]["accept_ch"]
+    ]
+    names = {name for name, _ in hints}
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            received.append((self.path, [
+                (name, value) for name, value in self.headers.raw_items()
+                if name.lower() in names
+            ]))
+            self.send_response(200)
+            if self.path == "/opts":
+                for name, _ in reversed(hints):
+                    self.send_header("Accept-CH", name.upper())
+            elif self.path == "/replace":
+                self.send_header("Accept-CH", "sec-ch-ua-bitness")
+            elif self.path == "/clear":
+                self.send_header("Accept-CH", "")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain("ssl/server.crt", "ssl/server.key")
+    common = ["--noproxy", "*", "--insecure", "--silent", "--show-error",
+              "--fail", "--max-time", "5", "--impersonate", "chrome158"]
+
+    with ExitStack() as cleanup:
+        origins = []
+        for _ in range(2):
+            server = cleanup.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Handler))
+            server.socket = tls.wrap_socket(server.socket, server_side=True)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            cleanup.callback(thread.join)
+            cleanup.callback(server.shutdown)
+            origins.append(f"https://127.0.0.1:{server.server_port}")
+
+        origin, other = origins
+        subprocess.run([
+            str(curl.resolve()), "--disable", *common,
+            f"{origin}/opts", f"{other}/foreign", f"{origin}/replace",
+            f"{origin}/clear", f"{origin}/cleared", f"{origin}/opts",
+            "--next", *common, "-H", "sec-ch-ua-bitness: \"\"",
+            "-H", "sec-ch-ua-wow64:", f"{origin}/override",
+        ], check=True, timeout=20)
+
+    assert received == [
+        ("/opts", []),
+        ("/foreign", []),
+        ("/replace", hints),
+        ("/clear", [("sec-ch-ua-bitness", '"64"')]),
+        ("/cleared", []),
+        ("/opts", []),
+        ("/override", [
+            (name, '""' if name == "sec-ch-ua-bitness" else value)
+            for name, value in hints if name != "sec-ch-ua-wow64"
+        ]),
+    ]
 
 
 @pytest.mark.parametrize(
