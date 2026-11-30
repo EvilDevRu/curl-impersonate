@@ -1,7 +1,7 @@
 browser:
   name: chrome
   version: 158.0.8127.88
-  os: linux_ubuntu_24.04
+  os: windows_10
   target: chrome158
 signature:
   options:
@@ -27,10 +27,10 @@ signature:
       headers:
       - 'sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"'
       - 'sec-ch-ua-mobile: ?0'
-      - 'sec-ch-ua-platform: "Linux"'
+      - 'sec-ch-ua-platform: "Windows"'
       - 'upgrade-insecure-requests: 1'
-      - 'user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
-        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36'
+      - 'user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
+        (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'
       - 'accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
       - 'sec-fetch-site: none'
       - 'sec-fetch-mode: navigate'
@@ -63,15 +63,6 @@ signature:
     - 47
     - 53
     extensions:
-    - type: compress_certificate
-      algorithms:
-      - 2
-    - type: trust_anchors
-    - type: signed_certificate_timestamp
-    - type: session_ticket
-    - type: renegotiation_info
-    - type: encrypted_client_hello
-    - type: supported_versions
     - type: signature_algorithms
       sig_hash_algs:
       - -1
@@ -86,20 +77,29 @@ signature:
       - 1281
       - 2054
       - 1537
+    - type: psk_key_exchange_modes
+    - type: session_ticket
+    - type: application_layer_protocol_negotiation
+    - type: server_name
+    - type: status_request
+    - type: signed_certificate_timestamp
+    - type: keyshare
+    - type: application_settings_new
+    - type: ec_point_formats
+    - type: encrypted_client_hello
+    - type: renegotiation_info
     - type: supported_groups
       supported_groups:
       - 4588
       - 29
       - 23
       - 24
-    - type: ec_point_formats
-    - type: application_layer_protocol_negotiation
-    - type: status_request
-    - type: server_name
+    - type: compress_certificate
+      algorithms:
+      - 2
     - type: extended_master_secret
-    - type: application_settings_new
-    - type: psk_key_exchange_modes
-    - type: keyshare
+    - type: trust_anchors
+    - type: supported_versions
     grease: true
   http3:
     settings: 1:65536;6:262144;7:100;51:1;GREASE
@@ -108,10 +108,10 @@ signature:
     headers:
       sec-ch-ua: '"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"'
       sec-ch-ua-mobile: ?0
-      sec-ch-ua-platform: '"Linux"'
+      sec-ch-ua-platform: '"Windows"'
       upgrade-insecure-requests: '1'
-      user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
-        Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+      user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
+        like Gecko) Chrome/158.0.0.0 Safari/537.36
       accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
       sec-fetch-site: none
       sec-fetch-mode: navigate
