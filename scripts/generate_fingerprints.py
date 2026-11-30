@@ -146,7 +146,7 @@ def headers(values, order, limit, name_overrides=None):
 
 def preset_headers(fp, limit):
     """Restore known browser H1 names without changing protocol signatures."""
-    values = fp.get("headers", {})
+    values = fp.get("headers", {}) | fp.get("http1_headers", {})
     names = {name.lower(): name for name in values}
     client = fp.get("client", "").lower()
     if client in ("chrome", "edge", "firefox", "tor"):
@@ -209,6 +209,7 @@ def render_preset(profile, target, limit):
             emit(dest, value)
     for key in (
         "tls_session_ticket", "tls_permute_extensions", "tls_grease",
+        "tls_grease_sigalgs", "tls_keep_trust_anchor_order",
         "tls_use_new_alps_codepoint", "tls_signed_cert_timestamps",
         "tls_record_size_limit", "tls_key_shares_limit", "tls_extension_order",
         "http2_settings", "http2_window_update", "http2_pseudo_headers_order",
@@ -311,6 +312,9 @@ def render_tls_signature(fp):
         if "record_size_limit" not in extensions:
             raise ValueError("tls_record_size_limit requires extension 28")
         extensions["record_size_limit"]["record_size_limit"] = fp["tls_record_size_limit"]
+    if fp.get("tls_grease_sigalgs"):
+        sig_algs = extensions["signature_algorithms"]["sig_hash_algs"]
+        sig_algs.insert(0, -1)  # th1 represents a GREASE signature algorithm as -1.
     return signature
 
 

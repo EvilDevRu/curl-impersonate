@@ -1745,7 +1745,7 @@ index d5337eb353..b2fb669979 100644
  /**
   * Return the n-th header entry or NULL if it does not exist.
 diff --git a/lib/easy.c b/lib/easy.c
-index 9d467f4c4b..98ac05f93f 100644
+index 9d467f4c4b..e9a29133c9 100644
 --- a/lib/easy.c
 +++ b/lib/easy.c
 @@ -70,10 +70,14 @@
@@ -1763,7 +1763,7 @@ index 9d467f4c4b..98ac05f93f 100644
  #include "curl_sspi.h" /* Curl_sspi_global_init()/Curl_sspi_global_cleanup() */
  #include "curlx/timeval.h" /* for curlx_now_init() */
  #include "curlx/version_win32.h" /* for curlx_verify_windows_init() */
-@@ -361,6 +365,425 @@ CURLsslset curl_global_sslset(curl_sslbackend id, const char *name,
+@@ -361,6 +365,427 @@ CURLsslset curl_global_sslset(curl_sslbackend id, const char *name,
    return rc;
  }
  
@@ -1880,6 +1880,8 @@ index 9d467f4c4b..98ac05f93f 100644
 +    if(ret)
 +      return ret;
 +  }
++  data->set.ssl.tls_keep_trust_anchor_order = opts->tls_keep_trust_anchor_order;
++  data->set.ssl.tls_grease_sigalgs = opts->tls_grease_sigalgs;
 +
 +  if(opts->tls_permute_extensions) {
 +    ret = curl_easy_setopt(data, CURLOPT_SSL_PERMUTE_EXTENSIONS, 1);
@@ -2189,7 +2191,7 @@ index 9d467f4c4b..98ac05f93f 100644
  /*
   * curl_easy_init() is the external interface to alloc, setup and init an
   * easy handle that is returned. If anything goes wrong, NULL is returned.
-@@ -369,6 +792,8 @@ CURL *curl_easy_init(void)
+@@ -369,6 +794,8 @@ CURL *curl_easy_init(void)
  {
    CURLcode result;
    struct Curl_easy *data;
@@ -2198,7 +2200,7 @@ index 9d467f4c4b..98ac05f93f 100644
  
    /* Make sure we inited the global SSL stuff */
    global_init_lock();
-@@ -391,6 +816,30 @@ CURL *curl_easy_init(void)
+@@ -391,6 +818,30 @@ CURL *curl_easy_init(void)
      return NULL;
    }
  
@@ -2229,7 +2231,7 @@ index 9d467f4c4b..98ac05f93f 100644
    return data;
  }
  
-@@ -1078,6 +1527,19 @@ CURL *curl_easy_duphandle(CURL *curl)
+@@ -1078,6 +1529,19 @@ CURL *curl_easy_duphandle(CURL *curl)
          goto fail;
      }
  
@@ -2249,7 +2251,7 @@ index 9d467f4c4b..98ac05f93f 100644
      /* Reinitialize an SSL engine for the new handle
       * note: the engine name has already been copied by dupset */
      str = CURL_EASY_STR(outcurl, STRING_SSL_ENGINE);
-@@ -1174,6 +1636,21 @@ void curl_easy_reset(CURL *curl)
+@@ -1174,6 +1638,21 @@ void curl_easy_reset(CURL *curl)
      Curl_http_auth_cleanup_digest(data);
  #endif
      data->master_mid = UINT32_MAX;
@@ -3644,10 +3646,10 @@ index c3270da1cc..807f0ad6ae 100644
   * Store nghttp2 version info in this buffer.
 diff --git a/lib/impersonate.c b/lib/impersonate.c
 new file mode 100644
-index 0000000000..4a91a71373
+index 0000000000..ba132b5a0d
 --- /dev/null
 +++ b/lib/impersonate.c
-@@ -0,0 +1,2883 @@
+@@ -0,0 +1,2952 @@
 +#include "curl_setup.h"
 +#include <curl/curl.h>
 +#include "impersonate.h"
@@ -4952,6 +4954,75 @@ index 0000000000..4a91a71373
 +      "sec-ch-ua-mobile: ?0",
 +      "sec-ch-ua-platform: \"macOS\"",
 +      "user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
++      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
++      "sec-fetch-site: none",
++      "sec-fetch-mode: cors",
++      "sec-fetch-dest: empty",
++      "accept-encoding: gzip, deflate, br, zstd",
++      "accept-language: en-US,en;q=0.9",
++      "priority: u=1, i",
++    },
++  },
++  {
++    .target = "chrome158",
++    .alias = "chrome158",
++    .ciphers = "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-SHA:ECDHE-RSA-AES256-SHA:AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA",
++    .httpversion = CURL_HTTP_VERSION_2_0,
++    .ssl_version = CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_DEFAULT,
++    .curves = "X25519MLKEM768:X25519:P-256:P-384",
++    .http3_curves = "X25519MLKEM768:X25519:P-256:P-384",
++    .sig_hash_algs = "mldsa44:mldsa65:mldsa87:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp384r1_sha384:rsa_pss_rsae_sha384:rsa_pkcs1_sha384:rsa_pss_rsae_sha512:rsa_pkcs1_sha512",
++    .cert_compression = "brotli",
++    .tls_delegated_credentials = NULL,
++    .tls_trust_anchors = "44947.2.1,44947.2.6,44947.2.13,44947.2.14,44947.2.15,44947.2.18,44947.2.19,44947.2.20,52580.200109.1.7,52580.200109.1.8,52580.200109.1.9,52580.200109.1.10,52580.200109.1.11,52580.200109.1.12,52580.200109.1.13,52580.200109.1.18,52580.200109.1.19,11129.9.1,11129.9.4,11129.9.5,11129.9.6,11129.9.7,11129.9.8,11129.9.10,11129.9.11,11129.9.12,11129.9.13,11129.9.15",
++    .alpn = true,
++    .alps = true,
++    .ech = "true",
++    .http_header_order = "host,connection,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,upgrade-insecure-requests,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-user,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cache-control,cookie",
++    .http3_http_header_order = "sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,sec-fetch-site,sec-fetch-mode,sec-fetch-dest,referer,accept-encoding,accept-language,priority,cookie",
++    .tls_session_ticket = true,
++    .tls_permute_extensions = true,
++    .tls_grease = true,
++    .tls_grease_sigalgs = true,
++    .tls_keep_trust_anchor_order = true,
++    .tls_use_new_alps_codepoint = true,
++    .tls_signed_cert_timestamps = true,
++    .tls_record_size_limit = 0,
++    .tls_key_shares_limit = 2,
++    .tls_extension_order = NULL,
++    .http2_settings = "1:65536;2:0;4:6291456;6:262144",
++    .http2_window_update = 15663105,
++    .http2_pseudo_headers_order = "masp",
++    .http2_no_priority = false,
++    .http3_settings = "1:65536;6:262144;7:100;51:1;GREASE",
++    .http3_pseudo_headers_order = "masp",
++    .http3_tls_extension_order = "0-16-65037-43-17613-57-45-13-51-10-51764-27",
++    .quic_transport_parameters = "12584:0x4f524947;15:AUTO;GREASE;4:15728640;32:65536;5:6291456;9:103;1:30000;6:6291456;7:6291456;17:1@1,GREASE;3:1472;8:100",
++    .split_cookies = true,
++    .form_boundary = "webkit",
++    .http2_stream_weight = 256,
++    .http2_stream_exclusive = 1,
++    .http_headers = {
++      "Connection: keep-alive",
++      "sec-ch-ua: \"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
++      "sec-ch-ua-mobile: ?0",
++      "sec-ch-ua-platform: \"Linux\"",
++      "Upgrade-Insecure-Requests: 1",
++      "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
++      "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
++      "Sec-Fetch-Site: none",
++      "Sec-Fetch-Mode: navigate",
++      "Sec-Fetch-User: ?1",
++      "Sec-Fetch-Dest: document",
++      "Accept-Encoding: gzip, deflate, br, zstd",
++      "Accept-Language: en-US,en;q=0.9",
++      "Priority: u=0, i",
++    },
++    .http3_headers = {
++      "sec-ch-ua: \"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
++      "sec-ch-ua-mobile: ?0",
++      "sec-ch-ua-platform: \"Linux\"",
++      "user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
 +      "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
 +      "sec-fetch-site: none",
 +      "sec-fetch-mode: cors",
@@ -6533,10 +6604,10 @@ index 0000000000..4a91a71373
 +const size_t num_impersonations = sizeof(impersonations) / sizeof(impersonations[0]);
 diff --git a/lib/impersonate.h b/lib/impersonate.h
 new file mode 100644
-index 0000000000..e36ec5a312
+index 0000000000..e1b4298182
 --- /dev/null
 +++ b/lib/impersonate.h
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,87 @@
 +#ifndef HEADER_CURL_IMPERSONATE_H
 +#define HEADER_CURL_IMPERSONATE_H
 +
@@ -6596,6 +6667,7 @@ index 0000000000..e36ec5a312
 +  bool tls_use_new_alps_codepoint;
 +  bool tls_signed_cert_timestamps;
 +  const char *tls_trust_anchors;
++  bool tls_keep_trust_anchor_order;
 +  const char *ech;
 +  const char *tls_extension_order;
 +  const char *http3_tls_extension_order;
@@ -6603,6 +6675,7 @@ index 0000000000..e36ec5a312
 +  int tls_record_size_limit;
 +  int tls_key_shares_limit;  // for firefox key_shares extension
 +  bool tls_grease;
++  bool tls_grease_sigalgs;
 +  int http2_stream_weight;
 +  int http2_stream_exclusive;
 +  bool http2_no_priority;  // disable http2 priority in header frame
@@ -10091,7 +10164,7 @@ index fbca4b84b8..894adb38c8 100644
    return CURLE_OK;
  }
 diff --git a/lib/vtls/openssl.c b/lib/vtls/openssl.c
-index 7bb7a8c50e..0ed1f9135e 100644
+index 7bb7a8c50e..5f84fb497c 100644
 --- a/lib/vtls/openssl.c
 +++ b/lib/vtls/openssl.c
 @@ -37,6 +37,7 @@
@@ -10804,13 +10877,13 @@ index 7bb7a8c50e..0ed1f9135e 100644
  #ifndef OPENSSL_NO_OCSP
    if(Curl_ssl_cf_get_filter_config(cf)->verifystatus)
      SSL_set_tlsext_status_type(octx->ssl, TLSEXT_STATUSTYPE_ocsp);
-@@ -3706,9 +4294,124 @@ static CURLcode ossl_init_method(struct Curl_cfilter *cf,
+@@ -3706,9 +4294,130 @@ static CURLcode ossl_init_method(struct Curl_cfilter *cf,
    return *pmethod ? CURLE_OK : CURLE_SSL_CONNECT_ERROR;
  }
  
 +#ifdef OPENSSL_IS_BORINGSSL
 +static CURLcode set_trust_anchors(struct Curl_easy *data, SSL_CTX *ctx,
-+                                  const char *anchors)
++                                  const char *anchors, bool keep_order)
 +{
 +  CBB ids;
 +  CURLcode result = CURLE_OK;
@@ -10861,6 +10934,9 @@ index 7bb7a8c50e..0ed1f9135e 100644
 +    }
 +  }
 +
++  if(keep_order)
++    goto set_anchors;
++
 +  offsets = calloc(id_count, sizeof(*offsets));
 +  shuffled = malloc(CBB_len(&ids));
 +  if(!offsets || !shuffled) {
@@ -10908,7 +10984,10 @@ index 7bb7a8c50e..0ed1f9135e 100644
 +    }
 +  }
 +
-+  if(!SSL_CTX_set1_requested_trust_anchors(ctx, shuffled, CBB_len(&ids))) {
++set_anchors:
++  if(!SSL_CTX_set1_requested_trust_anchors(ctx,
++                                          shuffled ? shuffled : CBB_data(&ids),
++                                          CBB_len(&ids))) {
 +    result = CURLE_SSL_CONNECT_ERROR;
 +    failf(data, "failed setting TLS trust anchor list");
 +    goto out;
@@ -10929,7 +11008,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
                              struct ssl_peer *peer,
                              const struct alpn_spec *alpns_requested,
                              Curl_ossl_ctx_setup_cb *cb_setup,
-@@ -3729,6 +4432,9 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3729,6 +4438,9 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
    unsigned int ssl_version_min;
    char error_buffer[256];
  
@@ -10939,7 +11018,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
    /* Make funny stuff to get random input */
    result = ossl_seed(data);
    if(result)
-@@ -3810,7 +4516,15 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3810,7 +4522,15 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
       workarounds. In order to keep the secure workaround, the
       SSL_OP_DONT_INSERT_EMPTY_FRAGMENTS bit must not be set. */
  
@@ -10956,7 +11035,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
  
    /* mitigate CVE-2010-4180 */
    ctx_options &= ~(ctx_option_t)SSL_OP_NETSCAPE_REUSE_CIPHER_CHANGE_BUG;
-@@ -3866,10 +4580,29 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3866,10 +4586,29 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
    /* We do retry writes sometimes from another buffer address */
    SSL_CTX_set_mode(octx->ssl_ctx, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
  
@@ -10986,7 +11065,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
      if(!SSL_CTX_set_cipher_list(octx->ssl_ctx, ciphers)) {
        failf(data, "failed setting cipher list: %s", ciphers);
        return CURLE_SSL_CIPHER;
-@@ -3910,7 +4643,8 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3910,7 +4649,8 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
  #endif
  
    {
@@ -10996,7 +11075,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
      if(curves) {
  #ifdef HAVE_BORINGSSL_LIKE
  #define OSSL_CURVE_CAST(x) (x)
-@@ -3924,10 +4658,12 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3924,10 +4664,12 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
      }
    }
  
@@ -11011,7 +11090,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
      if(signature_algorithms) {
        if(!SSL_CTX_set1_sigalgs_list(octx->ssl_ctx,
                                      OSSL_SIGALG_CAST(signature_algorithms))) {
-@@ -3939,11 +4675,121 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
+@@ -3939,11 +4681,126 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
    }
  #endif
  
@@ -11054,12 +11133,17 @@ index 7bb7a8c50e..0ed1f9135e 100644
 +  /* curl-impersonate: Disable TLS GREASE for HTTP/3 (QUIC). */
 +  if(peer->transport == TRNSPRT_QUIC)
 +    SSL_CTX_set_grease_enabled(octx->ssl_ctx, 0);
-+  else if(data->set.tls_grease)
++  else if(data->set.tls_grease) {
 +    SSL_CTX_set_grease_enabled(octx->ssl_ctx, 1);
++    if(conn_config->tls_grease_sigalgs)
++      SSL_CTX_set_grease_sigalgs_enabled(octx->ssl_ctx, 1);
++  }
 +
 +  if(conn_config->trust_anchors) {
-+    CURLcode result = set_trust_anchors(data, octx->ssl_ctx,
-+                                        conn_config->trust_anchors);
++    bool keep_order = peer->transport != TRNSPRT_QUIC &&
++                      conn_config->tls_keep_trust_anchor_order;
++    CURLcode result = set_trust_anchors(
++      data, octx->ssl_ctx, conn_config->trust_anchors, keep_order);
 +    if(result)
 +      return result;
 +  }
@@ -11133,7 +11217,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
  
    /* Enable logging of secrets to the file specified in env SSLKEYLOGFILE. */
  #if !defined(HAVE_KEYLOG_UPSTREAM) && defined(HAVE_KEYLOG_CALLBACK)
-@@ -4045,7 +4891,8 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
+@@ -4045,7 +4902,8 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
    DEBUGASSERT(octx);
    DEBUGASSERT(connssl->peer.origin);
  
@@ -11143,7 +11227,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
                                connssl->alpn, NULL, NULL,
                                ossl_new_session_cb, cf,
                                ossl_on_session_reuse);
-@@ -4148,6 +4995,40 @@ static int ossl_trace_ech_retry_configs(struct Curl_cfilter *cf,
+@@ -4148,6 +5006,40 @@ static int ossl_trace_ech_retry_configs(struct Curl_cfilter *cf,
    return rv;
  }
  
@@ -11184,7 +11268,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
  #endif
  
  static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
-@@ -4274,6 +5155,13 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4274,6 +5166,13 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
          /* trace retry_configs if we got some */
          ossl_trace_ech_retry_configs(cf, data, octx->ssl, reason);
  
@@ -11198,7 +11282,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
          result = CURLE_ECH_REQUIRED;
          failf(data, "ECH: rejected, %s",
                ossl_strerror(errdetail, error_buffer, sizeof(error_buffer)));
-@@ -4281,8 +5169,10 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4281,8 +5180,10 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
  #endif
        else {
          result = CURLE_SSL_CONNECT_ERROR;
@@ -11211,7 +11295,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
        }
  
        /* detail is already set to the SSL error above */
-@@ -4295,10 +5185,20 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4295,10 +5196,20 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
          char extramsg[80] = "";
          int sockerr = SOCKERRNO;
  
@@ -11235,7 +11319,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
                connssl->peer.origin->hostname, connssl->peer.origin->port);
        }
  
-@@ -4310,6 +5210,22 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
+@@ -4310,6 +5221,22 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
      connssl->connecting_state = ssl_connect_3;
      Curl_ossl_report_handshake(data, octx);
  
@@ -11258,7 +11342,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
  #if defined(HAVE_SSL_SET1_ECH_CONFIG_LIST) && !defined(HAVE_BORINGSSL_LIKE)
      if(Curl_ssl_ech_enabled(cf)) {
        struct ssl_filter_config *conn_config =
-@@ -4831,8 +5747,14 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
+@@ -4831,8 +5758,14 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
    infof(data, "OpenSSL verify result: %lx", (unsigned long)ossl_verify);
  
    verified = (ossl_verify == X509_V_OK);
@@ -11275,7 +11359,7 @@ index 7bb7a8c50e..0ed1f9135e 100644
  
  #ifdef USE_APPLE_SECTRUST
    if(!verified && conn_config->verifypeer && conn_config->native_ca_store) {
-@@ -5065,6 +5987,16 @@ static CURLcode ossl_connect(struct Curl_cfilter *cf,
+@@ -5065,6 +5998,16 @@ static CURLcode ossl_connect(struct Curl_cfilter *cf,
  
  out:
    if(result == CURLE_AGAIN) {
@@ -11457,7 +11541,7 @@ index b7fd4cebce..b69a832563 100644
   * Free all allocated data and reset peer information.
   */
 diff --git a/lib/vtls/vtls_config.c b/lib/vtls/vtls_config.c
-index aae321227d..3d58c943c0 100644
+index aae321227d..ebc6afd235 100644
 --- a/lib/vtls/vtls_config.c
 +++ b/lib/vtls/vtls_config.c
 @@ -108,6 +108,51 @@ void Curl_ssl_config_init(struct ssl_easy_config *sslc)
@@ -11526,17 +11610,19 @@ index aae321227d..3d58c943c0 100644
      curlx_safefree(sslc->CRLfile);
      curlx_safefree(sslc->cert_type);
      curlx_safefree(sslc->key);
-@@ -149,6 +200,9 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
+@@ -149,6 +200,11 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
       (c1->verifypeer == c2->verifypeer) &&
       (c1->verifyhost == c2->verifyhost) &&
       (c1->verifystatus == c2->verifystatus) &&
 +     (c1->enable_ticket == c2->enable_ticket) &&
++     (c1->tls_keep_trust_anchor_order == c2->tls_keep_trust_anchor_order) &&
++     (c1->tls_grease_sigalgs == c2->tls_grease_sigalgs) &&
 +     (c1->http3_ssl_permute_extensions ==
 +      c2->http3_ssl_permute_extensions) &&
       (c1->auto_client_cert == c2->auto_client_cert) &&
  #ifdef USE_ECH
       (c1->ech == c2->ech) &&
-@@ -166,7 +220,15 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
+@@ -166,7 +222,15 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
       curl_strequal(c1->cipher_list, c2->cipher_list) &&
       curl_strequal(c1->cipher_list13, c2->cipher_list13) &&
       curl_strequal(c1->curves, c2->curves) &&
@@ -11552,17 +11638,19 @@ index aae321227d..3d58c943c0 100644
       Curl_safecmp(c1->CRLfile, c2->CRLfile) &&
       Curl_safecmp(c1->pinned_key, c2->pinned_key) &&
       curl_strequal(c1->cert_type, c2->cert_type) &&
-@@ -207,6 +269,9 @@ static bool clone_ssl_primary_config(struct ssl_filter_config *source,
+@@ -207,6 +271,11 @@ static bool clone_ssl_primary_config(struct ssl_filter_config *source,
    dest->ssl_options = source->ssl_options;
    dest->native_ca_store = source->native_ca_store;
    dest->cache_session = source->cache_session;
 +  dest->enable_ticket = source->enable_ticket;
++  dest->tls_keep_trust_anchor_order = source->tls_keep_trust_anchor_order;
++  dest->tls_grease_sigalgs = source->tls_grease_sigalgs;
 +  dest->http3_ssl_permute_extensions =
 +    source->http3_ssl_permute_extensions;
    dest->auto_client_cert = source->auto_client_cert;
    dest->earlydata = source->earlydata;
    dest->enable_beast = source->enable_beast;
-@@ -224,7 +289,13 @@ static bool clone_ssl_primary_config(struct ssl_filter_config *source,
+@@ -224,7 +293,13 @@ static bool clone_ssl_primary_config(struct ssl_filter_config *source,
    CLONE_STRING(cipher_list13);
    CLONE_STRING(pinned_key);
    CLONE_STRING(curves);
@@ -11576,7 +11664,7 @@ index aae321227d..3d58c943c0 100644
    CLONE_STRING(CRLfile);
    /* SSL credentials: client certificate */
    CLONE_STRING(clientcert);
-@@ -269,12 +340,14 @@ static char *ssl_easy_steal(struct Curl_easy *data, enum dupstring id)
+@@ -269,12 +344,14 @@ static char *ssl_easy_steal(struct Curl_easy *data, enum dupstring id)
    return CURL_UNCONST(CURL_EASY_STR(data, id));
  }
  
@@ -11593,7 +11681,7 @@ index aae321227d..3d58c943c0 100644
  #if defined(CURL_CA_PATH) || defined(CURL_CA_BUNDLE)
    CURLcode result;
  #endif
-@@ -319,6 +392,29 @@ CURLcode Curl_ssl_filter_config_tmp_init(
+@@ -319,6 +396,31 @@ CURLcode Curl_ssl_filter_config_tmp_init(
      ssl_easy_steal(data, STRING_SSL_SIGNATURE_ALGORITHMS);
    ssl_origin->ca_info_blob = data->set.blobs[BLOB_CAINFO];
    ssl_origin->curves = ssl_easy_steal(data, STRING_SSL_EC_CURVES);
@@ -11610,6 +11698,8 @@ index aae321227d..3d58c943c0 100644
 +  ssl_origin->enable_ticket = data->set.ssl_enable_ticket;
 +  ssl_origin->trust_anchors =
 +    ssl_easy_steal(data, STRING_TLS_TRUST_ANCHORS);
++  ssl_origin->tls_keep_trust_anchor_order = sslc->tls_keep_trust_anchor_order;
++  ssl_origin->tls_grease_sigalgs = sslc->tls_grease_sigalgs;
 +  ssl_origin->http3_ssl_permute_extensions =
 +    Curl_ssl_http3_permute_extensions(data);
 +
@@ -11623,7 +11713,7 @@ index aae321227d..3d58c943c0 100644
    /* Maybe these should not be used for another origin. But for
     * backwards compatibility, keep them in. */
    ssl_origin->issuercert = ssl_easy_steal(data, STRING_SSL_ISSUERCERT);
-@@ -399,6 +495,7 @@ CURLcode Curl_ssl_filter_config_tmp_init(
+@@ -399,6 +501,7 @@ CURLcode Curl_ssl_filter_config_tmp_init(
      ssl_easy_steal(data, STRING_SSL_CIPHER13_LIST_PROXY);
    ssl_proxy->pinned_key =
      ssl_easy_steal(data, STRING_SSL_PINNEDPUBLICKEY_PROXY);
@@ -11631,7 +11721,7 @@ index aae321227d..3d58c943c0 100644
    ssl_proxy->cert_blob = data->set.blobs[BLOB_CERT_PROXY];
    ssl_proxy->ca_info_blob = data->set.blobs[BLOB_CAINFO_PROXY];
    ssl_proxy->issuercert = ssl_easy_steal(data, STRING_SSL_ISSUERCERT_PROXY);
-@@ -423,6 +520,23 @@ CURLcode Curl_ssl_filter_config_tmp_init(
+@@ -423,6 +526,23 @@ CURLcode Curl_ssl_filter_config_tmp_init(
    return CURLE_OK;
  }
  
@@ -11656,7 +11746,7 @@ index aae321227d..3d58c943c0 100644
                                      struct ssl_filter_config *proxy_ssl_config,
                                      struct connectdata *conn)
 diff --git a/lib/vtls/vtls_config.h b/lib/vtls/vtls_config.h
-index cf4263fce8..ba002e0bd4 100644
+index cf4263fce8..c57b014089 100644
 --- a/lib/vtls/vtls_config.h
 +++ b/lib/vtls/vtls_config.h
 @@ -52,6 +52,12 @@ struct ssl_filter_config {
@@ -11672,16 +11762,27 @@ index cf4263fce8..ba002e0bd4 100644
    uint32_t version_max; /* max supported version the client wants to use */
    uint8_t ssl_options;  /* the CURLOPT_SSL_OPTIONS bitmask */
    uint8_t version;    /* what version the client wants to use */
-@@ -63,6 +69,8 @@ struct ssl_filter_config {
+@@ -63,6 +69,10 @@ struct ssl_filter_config {
    BIT(verifystatus);     /* set TRUE if certificate status must be checked */
    BIT(native_ca_store);  /* use the native CA store of operating system */
    BIT(cache_session);    /* cache session or not */
 +  BIT(enable_ticket);    /* enable the TLS session ticket extension */
++  BIT(tls_keep_trust_anchor_order); /* send anchors in configured order */
++  BIT(tls_grease_sigalgs); /* add GREASE to ClientHello signature_algorithms */
 +  BIT(http3_ssl_permute_extensions); /* HTTP/3 TLS extension permutation */
    BIT(deep_copy);        /* members are deep copies, eg. owned here */
    BIT(earlydata);        /* use TLS 1.3 early data */
    BIT(auto_client_cert);   /* automatically locate and use a client
-@@ -102,6 +110,20 @@ CURLcode Curl_ssl_filter_config_tmp_init(
+@@ -90,6 +100,8 @@ struct ssl_easy_config {
+   BIT(custom_cafile); /* application has set custom CA file */
+   BIT(custom_capath); /* application has set custom CA path */
+   BIT(custom_cablob); /* application has set custom CA blob */
++  BIT(tls_keep_trust_anchor_order);
++  BIT(tls_grease_sigalgs);
+ };
+ 
+ void Curl_ssl_config_init(struct ssl_easy_config *sslc);
+@@ -102,6 +114,20 @@ CURLcode Curl_ssl_filter_config_tmp_init(
    struct ssl_filter_config *ssl_origin,
    struct ssl_filter_config *ssl_proxy);
  
@@ -11715,7 +11816,7 @@ index 7c1881b8d8..8727b9912f 100644
    struct cf_call_data call_data;    /* data handle used in current call */
    struct Curl_ssl_session *session; /* TLS session in use or NULL */
 diff --git a/lib/vtls/vtls_scache.c b/lib/vtls/vtls_scache.c
-index 7192be2d36..5208f8af10 100644
+index 7192be2d36..da918a65c7 100644
 --- a/lib/vtls/vtls_scache.c
 +++ b/lib/vtls/vtls_scache.c
 @@ -227,10 +227,16 @@ static CURLcode ssl_peer_key_add_vrfy(struct dynbuf *buf,
@@ -11735,7 +11836,7 @@ index 7192be2d36..5208f8af10 100644
    size_t key_len;
    bool is_local = FALSE;
    CURLcode result;
-@@ -259,6 +265,22 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
+@@ -259,6 +265,34 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
      if(result)
        goto out;
    }
@@ -11749,6 +11850,18 @@ index 7192be2d36..5208f8af10 100644
 +    if(result)
 +      goto out;
 +  }
++  if(peer->transport != TRNSPRT_QUIC) {
++    if(ssl->trust_anchors && ssl->tls_keep_trust_anchor_order) {
++      result = curlx_dyn_add(&buf, ":ORDEREDTRUSTANCHORS");
++      if(result)
++        goto out;
++    }
++    if(ssl->tls_grease_sigalgs) {
++      result = curlx_dyn_add(&buf, ":GREASESIGALGS");
++      if(result)
++        goto out;
++    }
++  }
 +  if((peer->transport == TRNSPRT_QUIC) &&
 +     ssl->http3_ssl_permute_extensions) {
 +    result = curlx_dyn_add(&buf, ":H3PERMUTE");
@@ -11758,7 +11871,7 @@ index 7192be2d36..5208f8af10 100644
    if(ssl->cipher_list) {
      result = curlx_dyn_addf(&buf, ":CIPHER-%s", ssl->cipher_list);
      if(result)
-@@ -269,17 +291,65 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
+@@ -269,17 +303,65 @@ static CURLcode ssl_peer_key_build(struct ssl_filter_config *ssl,
      if(result)
        goto out;
    }
@@ -11829,7 +11942,7 @@ index 7192be2d36..5208f8af10 100644
    if(ssl->verifypeer) {
      result = cf_ssl_peer_key_add_path(&buf, "CA", ssl->CAfile, &is_local);
      if(result)
-@@ -348,7 +418,16 @@ CURLcode Curl_ssl_peer_key_make(const struct ssl_peer *peer,
+@@ -348,7 +430,16 @@ CURLcode Curl_ssl_peer_key_make(const struct ssl_peer *peer,
                                  const char *tls_id,
                                  char **ppeer_key)
  {
